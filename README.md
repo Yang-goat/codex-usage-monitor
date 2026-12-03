@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  See token usage, context usage, and remaining account quota below the main chat composer in Codex and ChatGPT Work on Windows.
+  See token usage, context usage, and quota reset times below the main chat composer in Codex and ChatGPT Work on Windows.
 </p>
 
 <p align="center">
@@ -25,9 +25,9 @@
 ## Usage at a glance
 
 - **Tokens and cache** — See cumulative usage and the input cache hit rate for the current chat. Click the token count for input, output, reasoning, and cached input.
-- **Context** — See tokens used, tokens remaining, and the window limit for the most recent model call.
-- **Account quota** — See the percentage remaining in shared quota windows and the countdown to each reset. The monitor can use a local log snapshot when live quota is unavailable.
-- **Compact settings** — The gear on the right opens language, version, update status, and helper controls. Switch between Simplified Chinese and English at any time. Your choice is saved locally.
+- **Context** — Click the ring for usage, tokens used, tokens remaining, and the window limit for the most recent model call. Turn on the native Codex display in settings to hide the monitor ring.
+- **Quota reset** — See the countdown to each shared quota window's reset. Click it to view the most recent reset card result for a local chat using an OpenAI model with ChatGPT sign-in. The monitor can use a local log snapshot for the countdown.
+- **Compact settings** — The gear on the right opens language, version, update status, and the **Stop now** and **Restart** controls. Expand **Monitor runtime info** for diagnostics. The dot is green for a connected helper with live quota data and red for offline, disconnected, or snapshot-only states.
 
 | Token details | Context details | Settings preview |
 | --- | --- | --- |
@@ -46,9 +46,9 @@ The launcher restores blank taskbar icons and maintains them when desktop window
 | OS | Windows 10 or 11 with PowerShell 5.1 or later |
 | Desktop app | Install and sign in to Codex Desktop. The installer automatically discovers the `OpenAI.Codex` Store package. |
 | Node.js | Version 22 or later. An LTS version is recommended. |
-| Codex CLI | Optional for live quota. The monitor tries the CLI on PATH first, then the CLI bundled with the desktop app. |
+| Codex CLI | Optional for live quota reset times. The monitor tries the CLI on PATH first, then the CLI bundled with the desktop app. |
 
-**There are no production npm dependencies, so you can skip `npm install`.** If the CLI or quota endpoint is unavailable, chat statistics still work and quota falls back to a log snapshot or displays `—`. Token statistics can show `—` for remote or cloud chats without local session logs.
+**There are no production npm dependencies, so you can skip `npm install`.** If the CLI or quota endpoint is unavailable, chat statistics still work and reset times come from a log snapshot or display `—`. Token statistics can show `—` for remote or cloud chats without local session logs.
 
 ## Quick start
 
@@ -57,7 +57,7 @@ To have an agent configure the monitor, copy the [AI agent installation prompt](
 Download the Windows ZIP and `SHA256SUMS.txt` from [Releases](https://github.com/Yang-goat/codex-usage-monitor/releases/latest). Verify the downloaded ZIP in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\codex-usage-monitor-v0.1.6-windows.zip
+Get-FileHash -Algorithm SHA256 .\codex-usage-monitor-v0.1.7-windows.zip
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -103,8 +103,8 @@ Use `-CliPath` to specify the CLI if needed. The installer saves these options i
 1. Wait for current tasks to finish, then **fully quit all Codex instances**, including those running in the system tray.
 2. Double-click the desktop shortcut that the installer linked or created. Codex and the helper start together, and the helper runs without a separate window.
 3. Open Codex chat or ChatGPT Work. Some statistics may show `—` until the first model call completes.
-4. Click the token count or **Ctx** for details. Hover over the quota or reset time for more information.
-5. Open the gear and choose Simplified Chinese or English under **Language**. The helper checks for updates on startup, and you can check again manually. When a newer release has a verifiable Windows package, the button changes to **Auto-update**. Click it to download and install, or open the corresponding release page.
+4. Click the token count or the ring for details. Click the reset countdown to view the last reset card result and dates. Hover over the countdown for scheduled reset times.
+5. Open the gear to choose the language or toggle **Show native Codex context usage**. The switch follows Codex's **Show context usage** setting. Turn it off to restore the monitor ring. The helper checks for updates on startup, and you can check again manually. When a newer release has a verifiable Windows package, click **Auto-update** to install it or open the corresponding release page.
 6. The helper stops automatically when the client exits completely. If you hide the client in the tray, the helper continues running.
 
 **Automatic startup uses the `.lnk` shortcut configured by the installer.** The built-in Start menu item, an old taskbar shortcut, a protocol link, or a direct launch may omit the debug arguments. If you opened Codex through one of these routes, quit normally and reopen it from the configured shortcut. The monitor never force-quits the client.
@@ -120,11 +120,13 @@ Use `-CliPath` to specify the CLI if needed. The installer saves these options i
 | Cache hit rate | Cumulative cached input divided by cumulative input |
 | Context usage | `last_token_usage.total_tokens / model_context_window` for the latest call |
 | Context remaining | Window limit minus usage from the latest call, with a minimum of zero |
-| Quota | Remaining percentage in the shared account quota window, shown separately from chat token usage |
+| Quota reset | Time until the shared account quota window resets |
 
 Statistics update with local usage events as model calls are recorded. K, M, and B stand for thousands, millions, and billions. Details show up to two decimal places, and hovering shows the full integer.
 
-The monitor reads live quota from `account/rateLimits/read` in the official local `codex app-server` about once per minute. The query runs without model inference, purchases, or quota consumption. If it fails, the monitor uses a log snapshot and labels it **Stale** after two minutes. Once a reset time passes, the monitor shows **Pending** until new quota arrives. Multiple quota windows usually appear side by side. In narrow layouts, the window with the lowest remaining percentage takes priority, and hovering reveals all windows.
+The monitor reads live reset times from `account/rateLimits/read` in the official local `codex app-server` about once per minute and uses a log snapshot when the query fails. Once a reset time passes, the monitor shows **Pending** until a new time arrives. In narrow layouts, the quota window with the lowest remaining percentage takes priority. Hovering reveals the scheduled reset times for all windows.
+
+The monitor checks reset cards after the first live connection for an eligible chat. A successful result is reused for 24 hours and refreshed when due and online. If a check fails, the monitor retries once after the next live connection has held for a minute.
 
 ## Updating and uninstalling
 
@@ -168,7 +170,7 @@ The `hiddenReason` field in `runtime/status.json` distinguishes a missing agent 
 ## Privacy and compatibility
 
 - Session logs are read locally and parsed incrementally. The monitor retains numeric statistics and keeps chat text out of the project.
-- The local CLI contacts the account service for quota. The helper requests public release information from GitHub at startup and during manual update checks. Both features operate without telemetry or third-party analytics.
+- The local CLI contacts the account service for quota reset times. The monitor reads reset cards through the desktop app and caches only display fields in memory. The cache clears on an account change or monitor restart. The monitor discards account identifiers, card IDs, and backend text. The helper requests public release information from GitHub at startup and during manual update checks.
 - The debug interface binds only to loopback. Local programs can use it to control the client. Keep the port private and avoid forwarding it.
 - Desktop installation supports Windows only. Installer and launcher messages are in Simplified Chinese. The monitor cannot attach if the workspace or client disables debugging.
 - The adapter targets the composer structure of Windows Store client `26.1027`. Other client versions require real-client verification. Repository source tests cover simulated cases, so compatibility varies by client version.
@@ -184,9 +186,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\scripts.test.ps1
 npm.cmd run preview
 ```
 
-Commit all changes before running `npm.cmd run build:release`. The build script uses committed Git source to create a Windows ZIP, `SHA256SUMS.txt`, and a local build manifest in `dist/release/v<version>/`. The ZIP contains runtime source, installation and startup scripts, `package.json`, the license, and the [installation guide](INSTALL.md). See the [v0.1.6 notes](docs/releases/v0.1.6.md) and [changelog](CHANGELOG.md).
+Commit all changes before running `npm.cmd run build:release`. The build script uses committed Git source to create a Windows ZIP, `SHA256SUMS.txt`, and a local build manifest in `dist/release/v<version>/`. The ZIP contains runtime source, installation and startup scripts, `package.json`, the license, and the [installation guide](INSTALL.md). See the [v0.1.7 notes](docs/releases/v0.1.7.md) and [changelog](CHANGELOG.md).
 
-The preview at `http://127.0.0.1:9841` uses sample data. Switch between Codex, Work, and regular chat or toggle light and dark themes. The UI source is in `src/renderer.js`. Update the renderer version with each change to the injected UI so a running helper can detect source changes.
+The preview at `http://127.0.0.1:9841` uses sample data and simulates the native context display switch. Switch between Codex, Work, and regular chat or toggle light and dark themes. The UI source is in `src/renderer.js`. Update the renderer revision with each change to the injected UI so a running helper can detect source changes.
 
 ```text
 src/                   Session metrics, quota queries, debug connection, and monitor
@@ -199,7 +201,7 @@ runtime/               Local runtime data and original shortcut backups (ignored
 
 The standalone browser regression helper is `tools/check-dot-surface.mjs`. In an existing Playwright environment, provide an isolated `page`, the preview HTML, and the renderer source to check exclusion of the main-window Dot container and the quick-window route, and recovery after returning to regular chat. Optionally pass the previous renderer to reproduce a problem and verify hot replacement. The check uses simulated pages.
 
-Use `tools/check-main-only.mjs` on an isolated Playwright page to verify focus changes, side-container exclusion, the source of usage statistics, and handling of a missing main chat ID. Side chats can be temporary branches without local logs. The monitor currently shows the main chat's tokens and context alongside shared account quota.
+Use `tools/check-main-only.mjs` on an isolated Playwright page to verify focus changes, side-container exclusion, the source of usage statistics, and handling of a missing main chat ID. Side chats can be temporary branches without local logs. The monitor shows the main chat's tokens and context alongside shared quota reset times.
 
 ## Credits and license
 

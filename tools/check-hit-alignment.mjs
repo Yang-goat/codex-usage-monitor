@@ -8,8 +8,8 @@ export default async function checkHitAlignment(page, {html, renderer}) {
     await page.getByRole('button',{name:'2.35M tok'}).waitFor();
     for(const name of ['total','context']) {
       const button=page.locator(`button.${name}`);
-      const rect=await button.boundingBox(),text=await button.locator('strong').boundingBox();
-      if(Math.abs(rect.y+rect.height/2-text.y-text.height/2)>0.1)throw Error(`${name}: text not centered`);
+      const rect=await button.boundingBox(),content=await button.locator('strong,.context-ring').boundingBox();
+      if(Math.abs(rect.y+rect.height/2-content.y-content.height/2)>0.1)throw Error(`${name}: content not centered`);
       for(const y of [2,rect.height/2,rect.height-2]) {
         await page.mouse.click(rect.x+rect.width/2,rect.y+y);
         if(await button.getAttribute('aria-expanded')!=='true')throw Error(`${name}: click missed`);

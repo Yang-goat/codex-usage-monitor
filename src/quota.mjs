@@ -25,9 +25,14 @@ export async function readQuota(executable = 'codex', { signal } = {}) {
     lines=readline.createInterface({input:child.stdout});
     lines.on('line',line=>{
       let r;try{r=JSON.parse(line);}catch{return;}
-      if(r.id===1){if(r.error){finish(null);return;}send({method:'initialized'});send({id:2,method:'account/rateLimits/read'});}
-      if(r.id===2) finish(r.error?null:normalizeLimits(r.result));
+      if(r.id===1){
+        if(r.error){finish(null);return;}
+        send({method:'initialized'});
+        send({id:2,method:'account/rateLimits/read',params:{excludeResetCreditDetails:true}});
+      }
+      if(r.id===2&&r.error?.code===-32602){send({id:3,method:'account/rateLimits/read'});return;}
+      if(r.id===2||r.id===3) finish(r.error?null:normalizeLimits(r.result));
     });
-    send({id:1,method:'initialize',params:{clientInfo:{name:'codex_composer_meter',title:'Codex 聊天用量状态条',version:'0.1.6'},capabilities:{experimentalApi:true}}});
+    send({id:1,method:'initialize',params:{clientInfo:{name:'codex_composer_meter',title:'Codex 聊天用量状态条',version:'0.1.7'},capabilities:{experimentalApi:true}}});
   });
 }

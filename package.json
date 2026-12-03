@@ -1,8 +1,8 @@
 {
   "name": "codex-usage-monitor",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
-  "description": "在 Codex 和 ChatGPT Work 输入框中显示聊天 token、上下文占用与账号额度。",
+  "description": "在 Codex 和 ChatGPT Work 输入框中显示聊天 token、上下文占用与额度重置时间。",
   "license": "MIT",
   "type": "module",
   "repository": { "type": "git", "url": "https://github.com/Yang-goat/codex-usage-monitor.git" },

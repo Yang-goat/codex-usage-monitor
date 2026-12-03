@@ -25,7 +25,7 @@ if(appRoot===root){
 }
 const port=Number(process.env.CODEX_METER_PORT||9339);
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Invalid meter port');
-const clients=new Map();let stopping=false,firstSeen=false,lastSeen=Date.now(),lastQuota=0,quotaBusy=false,quota=null;
+const clients=new Map();let stopping=false,firstSeen=false,lastSeen=Date.now(),lastQuota=0,quotaBusy=false,quota=null,quotaOnline=false;
 const abort=new AbortController();let quotaTask=null,ownerWatch=null,controlBusy=false;
 let release={state:'idle'};
 let preferences;
@@ -148,7 +148,13 @@ while(!stopping){
  if(!pages.length){
   if(Date.now()-lastSeen>(firstSeen?12000:90000))break;
  }else{
-  if(Date.now()-lastQuota>60000&&!quotaBusy){lastQuota=Date.now();quotaBusy=true;quotaTask=readQuota(process.env.CODEX_METER_CLI||'codex',{signal:abort.signal}).then(q=>{if(q)quota=q;}).finally(()=>{quotaBusy=false;});}
+  if(Date.now()-lastQuota>60000&&!quotaBusy){
+   lastQuota=Date.now();quotaBusy=true;
+   quotaTask=readQuota(process.env.CODEX_METER_CLI||'codex',{signal:abort.signal}).then(q=>{
+    quotaOnline=q!==null;
+    if(q)quota=q;
+   }).finally(()=>{quotaBusy=false;});
+  }
   const active=new Set(pages.map(p=>p.id));
   for(const [id,c]of clients)if(!active.has(id)){c.close();clients.delete(id);}
   for(const page of pages){
@@ -172,7 +178,9 @@ while(!stopping){
     await c.evaluate(script);
     const state=await c.evaluate('window.__codexComposerMeter?.state()');
     const usage=state?.threadId?await store.read(state.threadId):null;
-    const q=quota&&Date.now()-quota.observedAt<120000?quota:store.quota??quota;
+    const liveQuota=quotaOnline&&quota&&Date.now()-quota.observedAt<120000?quota:null;
+    const fallback=!store.quota||quota?.observedAt>store.quota.observedAt?quota:store.quota;
+    const q=liveQuota??(fallback?{...fallback,source:'snapshot'}:null);
     const processInfo={name:path.basename(process.execPath),pid:process.pid,port,clientPid:clientPid||null,startedAt,controlToken:instance.metadata.token};
     const updateInfo={state:release.state,tag:release.tag,installable:!!release.asset};
     await c.evaluate(`window.__codexComposerMeter?.update(${JSON.stringify({threadId:state?.threadId??null,usage,quota:q,process:processInfo,release:updateInfo,locale:preferences.locale})})`);
